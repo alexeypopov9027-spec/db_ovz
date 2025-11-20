@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Дети с ОВЗ — Московская область</title>
+  <!-- XLSX для чтения Excel -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Plotly для графиков -->
+  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+  <!-- Leaflet для карты -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f4f6fb;
+      color: #111827;
+    }
+    header {
+      padding: 16px 24px;
+      background: linear-gradient(90deg, #1d4ed8, #2563eb);
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 20px;
+    }
+    header small {
+      font-size: 12px;
+      opacity: 0.85;
+    }
+    .container {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 16px;
+      padding: 16px;
+      box-sizing: border-box;
+    }
+    .panel {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+      padding: 14px 16px;
+      box-sizing: border-box;
+    }
+    .panel h2 {
+      font-size: 16px;
+      margin: 0 0 8px 0;
+    }
+    .panel h3 {
+      font-size: 14px;
+      margin: 8px 0;
+    }
+    .sidebar label {
+      font-size: 13px;
+      font-weight: 600;
+      margin-top: 10px;
+      display: block;
+    }
+    .sidebar select,
+    .sidebar input[type="file"] {
+      width: 100%;
+      padding: 6px 8px;
+      margin-top: 4px;
+      border-radius: 8px;
+      border: 1px solid #d1d5db;
+      font-size: 12px;
+      box-sizing: border-box;
+      background: #f9fafb;
+    }
+    .sidebar input[type="file"] {
+      padding: 3px;
+    }
+    .sidebar .hint {
+      font-size: 11px;
+      color: #6b7280;
+      margin-top: 4px;
+    }
+    .bad-news {
+      color: #b91c1c;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+    hr {
+      margin: 12px 0;
+      border: none;
+      border-top: 1px solid #e5e7eb;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .kpi {
+      background: #f9fafb;
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .kpi-label {
+      font-size: 11px;
+      color: #6b7280;
+      margin-bottom: 4px;
+    }
+    .kpi-value {
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+      gap: 12px;
+      margin-top: 8px;
+    }
+    .sub-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .muni-map {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-height: 380px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .muni-tile {
+      cursor: pointer;
+      border-radius: 8px;
+      padding: 6px 8px;
+      min-width: 120px;
+      max-width: 160px;
+      background: #eff6ff;
+      border: 1px solid #dbeafe;
+      box-sizing: border-box;
+      transition: transform 0.05s ease, box-shadow 0.05s ease, background 0.05s ease;
+    }
+    .muni-tile:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+    }
+    .muni-tile.selected {
+      background: #1d4ed8;
+      color: white;
+      border-color: #1d4ed8;
+    }
+    .muni-name {
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+    .muni-val {
+      font-size: 11px;
+    }
+    .table-wrapper {
+      max-height: 260px;
+      overflow-y: auto;
+      border-radius: 8px;
+      border: 1px solid #e5e7eb;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th, td {
+      border-bottom: 1px solid #e5e7eb;
+      padding: 4px 6px;
+      text-align: left;
+    }
+    th {
+      background: #f9fafb;
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    .flex-row {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .flex-row > div {
+      flex: 1;
+      min-width: 160px;
+    }
+    .small-select {
+      width: 100%;
+      padding: 4px 6px;
+      border-radius: 8px;
+      border: 1px solid #d1d5db;
+      font-size: 12px;
+      box-sizing: border-box;
+    }
+    .school-header {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .school-meta {
+      font-size: 11px;
+      color: #6b7280;
+      margin-bottom: 6px;
+    }
+    .footer-note {
+      font-size: 11px;
+      color: #6b7280;
+      margin-top: 6px;
+    }
+    #geo-map {
+      height: 550px;
+      border-radius: 8px;
+      border: 1px solid #e5e7eb;
+      margin-top: 6px;
+      background: #e5e7eb; /* фон вместо внешних тайлов */
+    }
+    .geo-controls {
+      font-size: 11px;
+      color: #374151;
+    }
+    .geo-controls label {
+      margin-top: 6px;
+      font-weight: 600;
+      font-size: 12px;
+      display: block;
+    }
+    .geo-radio-group label {
+      font-weight: 400;
+      display: block;
+      margin-top: 2px;
+    }
+    .leaflet-control-attribution{display:none!important;}
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Дети с ОВЗ — Московская область</h1>
+    <small>Оперативный дашборд по муниципалитетам и школам (Excel + GeoJSON)</small>
+  </div>
+</header>
+
+<div class="container">
+  <!-- ЛЕВАЯ ПАНЕЛЬ -->
+  <div class="panel sidebar">
+    <h2>Данные</h2>
+
+    <!-- Excel -->
+    <label>Файл Excel (.xlsx):</label>
+    <input type="file" id="file-input" accept=".xlsx" />
+    <div class="hint">
+      Формат: как в вашем отчёте (4 строки заголовков, затем школы).
+    </div>
+    <div id="file-status" class="hint" style="margin-top:6px;"></div>
+
+    <hr>
+
+    <!-- GEOJSON -->
+    <h2>Геокарта</h2>
+    <label>Файл границ (GeoJSON):</label>
+    <input type="file" id="geojson-input" accept=".geojson,.json" />
+    <div class="hint">
+      GeoJSON с полигонами Московской области или муниципалитетов.
+    </div>
+    <div id="geojson-status" class="hint" style="margin-top:4px;"></div>
+
+    <label for="geojson-prop">Поле с названием муниципалитета (GeoJSON)</label>
+    <select id="geojson-prop">
+      <option value="">— не выбрано —</option>
+    </select>
+    <div class="geo-controls">
+      <label>Метрика для окраски карты</label>
+      <div class="geo-radio-group">
+        <label><input type="radio" name="geo-metric" value="count" checked> Число детей с ОВЗ</label>
+        <label><input type="radio" name="geo-metric" value="share"> Доля детей с ОВЗ, %</label>
+      </div>
+    </div>
+
+    <hr>
+
+    <!-- Фильтры -->
+    <h2>Фильтры</h2>
+
+    <label for="filter-mu">Муниципалитет</label>
+    <select id="filter-mu">
+      <option value="all">Все муниципалитеты</option>
+    </select>
+
+    <label for="filter-school">Школа</label>
+    <select id="filter-school">
+      <option value="all">Все школы</option>
+    </select>
+
+    <label for="filter-ovz-group">Группа ОВЗ</label>
+    <select id="filter-ovz-group">
+      <option value="all">Все группы ОВЗ</option>
+    </select>
+
+    <div class="hint">
+      Сначала загрузите Excel, затем при необходимости GeoJSON.  
+      Клик по плитке или по муниципалитету на карте тоже включает фильтр.
+    </div>
+    <div id="filter-warning" class="bad-news"></div>
+  </div>
+
+  <!-- ПРАВАЯ ПАНЕЛЬ -->
+  <div class="panel">
+    <h2>Оперативные показатели</h2>
+    <div id="no-data-msg" class="bad-news">
+      Загрузите Excel-файл, чтобы увидеть показатели.
+    </div>
+
+    <div id="dashboard-content" style="display:none;">
+      <!-- KPI -->
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">Школьников всего</div>
+          <div class="kpi-value" id="kpi-total-students">–</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Детей с ОВЗ всего</div>
+          <div class="kpi-value" id="kpi-total-ovz">–</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Доля детей с ОВЗ, %</div>
+          <div class="kpi-value" id="kpi-share-ovz">–</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Муниципалитетов в выборке</div>
+          <div class="kpi-value" id="kpi-mu-count">–</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Школ в выборке</div>
+          <div class="kpi-value" id="kpi-school-count">–</div>
+        </div>
+      </div>
+
+      <!-- Верхний ряд: плиточная карта + график -->
+      <div class="main-grid">
+        <div>
+          <h3>«Карта» муниципалитетов (плиточная)</h3>
+          <div class="hint">
+            Цвет плитки показывает нагрузку по детям с ОВЗ (с учётом фильтров).
+          </div>
+          <div class="muni-map" id="muni-map"></div>
+        </div>
+        <div>
+          <h3>Структура ОВЗ по группам</h3>
+          <div id="ovz-structure-chart" style="height:380px;"></div>
+          <div id="ovz-structure-legend" class="hint" style="margin-top:4px;"></div>
+        </div>
+      </div>
+
+      <!-- Географическая карта -->
+      <div class="panel" style="margin-top:12px; padding:10px 12px;">
+        <h3>Географическая карта муниципалитетов</h3>
+        <div class="hint">
+          Карта использует загруженный GeoJSON. Окраска — по выбранной метрике и фильтрам.
+        </div>
+        <div id="geo-map"></div>
+      </div>
+
+      <!-- Таблица + детализация -->
+      <div class="sub-grid">
+        <div class="panel" style="padding:10px 12px;">
+          <h3>Муниципалитеты и школы</h3>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Муниципалитет</th>
+                  <th>Школа</th>
+                  <th>Всего</th>
+                  <th>ОВЗ всего</th>
+                  <th>Доля ОВЗ, %</th>
+                </tr>
+              </thead>
+              <tbody id="schools-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel" style="padding:10px 12px;">
+          <h3>Детализация по школе</h3>
+          <div class="flex-row">
+            <div>
+              <label for="detail-mu" style="font-size:12px;font-weight:600;">Муниципалитет</label>
+              <select id="detail-mu" class="small-select"></select>
+            </div>
+            <div>
+              <label for="detail-school" style="font-size:12px;font-weight:600;">Школа</label>
+              <select id="detail-school" class="small-select"></select>
+            </div>
+          </div>
+          <div id="detail-info" style="margin-top:6px;"></div>
+          <div class="table-wrapper" style="margin-top:6px; max-height:220px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Группа ОВЗ</th>
+                  <th>1–4</th>
+                  <th>5–9</th>
+                  <th>10–11</th>
+                  <th>Всего по группе</th>
+                </tr>
+              </thead>
+              <tbody id="detail-table-body"></tbody>
+            </table>
+          </div>
+          <div class="footer-note">
+            Показаны только те группы ОВЗ, по которым в школе есть дети.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ====== ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ ======
+  let allSchools = [];
+  let ovzMeta = {};
+  let currentFileName = "";
+  let currentFilters = {
+    municipality: "all",
+    school: "all",
+    ovzGroup: "all"
+  };
+  let lastFilteredSchools = [];
+
+  const MUNICIPALITY_IGNORE = ["Итого"];
+
+  // GeoJSON / карта
+  let geoJsonData = null;
+  let geoMap = null;
+  let geoJsonLayer = null;
+  let geoMunicipalityProp = "";
+  let geoMetricMode = "count"; // "count" | "share"
+
+  // ====== УТИЛИТЫ ======
+  function formatInt(value) {
+    if (value == null || isNaN(value)) return "0";
+    return Number(value).toLocaleString("ru-RU");
+  }
+
+  function formatPercent(value) {
+    if (value == null || isNaN(value)) return "0,00";
+    return value.toFixed(2).replace(".", ",");
+  }
+
+  function getUnique(list, key) {
+    const set = new Set();
+    list.forEach(item => {
+      const v = item[key];
+      if (v && !set.has(v)) set.add(v);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "ru"));
+  }
+
+  function computeMunicipalityStats(list, ovzGroup) {
+    const perMu = {};
+    list.forEach(s => {
+      if (!perMu[s.municipality]) {
+        perMu[s.municipality] = { totalStudents: 0, totalOvz: 0 };
+      }
+      perMu[s.municipality].totalStudents += s.totalStudents;
+      if (ovzGroup === "all") {
+        perMu[s.municipality].totalOvz += s.totalOvz;
+      } else {
+        const g = s.groups[ovzGroup];
+        if (g) perMu[s.municipality].totalOvz += g.total;
+      }
+    });
+
+    const stats = {};
+    Object.entries(perMu).forEach(([mu, v]) => {
+      const share = v.totalStudents > 0 ? v.totalOvz / v.totalStudents * 100 : 0;
+      stats[mu] = {
+        totalStudents: v.totalStudents,
+        totalOvz: v.totalOvz,
+        share
+      };
+    });
+    return stats;
+  }
+
+  // нормализация названий МО для сопоставления Excel и GeoJSON
+  function normalizeMuName(name) {
+    if (!name) return "";
+    let s = name.toString().toLowerCase();
+    s = s.replace(/ё/g, "е");
+    s = s.replace(/городской округ/g, "");
+    s = s.replace(/муниципальный район/g, "");
+    s = s.replace(/муниципальное образование/g, "");
+    s = s.replace(/\bг\.о\.?\b/g, "");
+    s = s.replace(/\bго\b/g, "");
+    s = s.replace(/\bрайон\b/g, "");
+    s = s.replace(/\bокруг\b/g, "");
+    s = s.replace(/\s+/g, " ").trim();
+    return s;
+  }
+
+  // ====== EXCEL ======
+  function handleFile(file) {
+    currentFileName = file.name;
+    document.getElementById("file-status").textContent = "Чтение файла...";
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const data = new Uint8Array(evt.target.result);
+      const workbook = XLSX.read(data, { type: "array" });
+      parseWorkbook(workbook);
+    };
+    reader.onerror = () => {
+      document.getElementById("file-status").textContent = "Ошибка чтения файла.";
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function parseWorkbook(workbook) {
+    const sheetName = workbook.SheetNames[0];
+    const sheet = workbook.Sheets[sheetName];
+    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+
+    if (!rows || rows.length < 6) {
+      document.getElementById("file-status").textContent =
+        "Слишком мало строк. Ожидается файл по образцу с многосрочным заголовком.";
+      return;
+    }
+
+    const headerRows = rows.slice(0, 4);
+    const dataRows = rows.slice(5);
+
+    const h0 = headerRows[0];
+    const h1 = headerRows[1];
+    const h2 = headerRows[2];
+    const h3 = headerRows[3];
+
+    const muCol = h0.indexOf("Наименование муниципального образования");
+    const schoolCol = h0.indexOf("Наименование образовательной организации");
+    const innCol = h0.indexOf("ИНН");
+    const totalCol = h0.indexOf("Численность школьников всего, чел.");
+    const shareCol = h0.indexOf("Доля детей с ОВЗ, %");
+
+    let ovzTotalCol = -1;
+    for (let i = 0; i < h0.length; i++) {
+      if (h0[i] === "в том числе:" && h1[i] === "Дети с ОВЗ") {
+        ovzTotalCol = i;
+        break;
+      }
+    }
+
+    if (muCol === -1 || schoolCol === -1 || innCol === -1 ||
+        totalCol === -1 || shareCol === -1 || ovzTotalCol === -1) {
+      document.getElementById("file-status").textContent =
+        "Не удалось найти необходимые столбцы. Проверьте, что структура файла не менялась.";
+      return;
+    }
+
+    // --- ОВЗ-группы по 3-й и 4-й строкам шапки ---
+    ovzMeta = {};
+    for (let col = 0; col < h0.length; col++) {
+      const nameCell  = h2[col];
+      const gradeCell = h3[col];
+
+      if (!nameCell || !gradeCell) continue;
+
+      const groupName = nameCell.toString().trim();
+      const gradeStr  = gradeCell.toString().trim();
+
+      if (!groupName.includes("обучающиеся")) continue;
+      if (gradeStr !== "1-4") continue;
+
+      if (!ovzMeta[groupName]) ovzMeta[groupName] = {};
+      ovzMeta[groupName]["1-4"] = col;
+
+      if (h3[col + 1] && h3[col + 1].toString().trim() === "5-9") {
+        ovzMeta[groupName]["5-9"] = col + 1;
+      }
+      if (h3[col + 2] && h3[col + 2].toString().trim() === "10-11") {
+        ovzMeta[groupName]["10-11"] = col + 2;
+      }
+    }
+
+    allSchools = [];
+    for (const row of dataRows) {
+      const mu = (row[muCol] || "").toString().trim();
+      const school = (row[schoolCol] || "").toString().trim();
+      if (!mu || !school) continue;
+      if (MUNICIPALITY_IGNORE.includes(mu)) continue;
+
+      const inn = (row[innCol] || "").toString().trim();
+      const totalStudents = Number(row[totalCol]) || 0;
+      const shareOvz = Number(row[shareCol]) || 0;
+      const totalOvz = Number(row[ovzTotalCol]) || 0;
+
+      const groups = {};
+      for (const groupName in ovzMeta) {
+        const grades = ovzMeta[groupName];
+        let sumGroup = 0;
+        const gdata = {};
+        ["1-4", "5-9", "10-11"].forEach(grade => {
+          const colIdx = grades[grade];
+          let val = 0;
+          if (colIdx != null && colIdx >= 0) {
+            val = Number(row[colIdx]) || 0;
+          }
+          gdata[grade] = val;
+          sumGroup += val;
+        });
+        gdata.total = sumGroup;
+        groups[groupName] = gdata;
+      }
+
+      allSchools.push({
+        municipality: mu,
+        schoolName: school,
+        inn,
+        totalStudents,
+        shareOvz,
+        totalOvz,
+        groups
+      });
+    }
+
+    if (!allSchools.length) {
+      document.getElementById("file-status").textContent =
+        "Не удалось прочитать строки с данными школ.";
+      return;
+    }
+
+    document.getElementById("file-status").textContent =
+      "Файл загружен: " + currentFileName;
+    document.getElementById("no-data-msg").style.display = "none";
+    document.getElementById("dashboard-content").style.display = "block";
+
+    initFilters();
+    applyFiltersAndRender();
+    renderGeoLayer();
+  }
+
+  // ====== ФИЛЬТРЫ ======
+  function initFilters() {
+    const muSelect = document.getElementById("filter-mu");
+    const schoolSelect = document.getElementById("filter-school");
+    const ovzSelect = document.getElementById("filter-ovz-group");
+    const detailMu = document.getElementById("detail-mu");
+    const detailSchool = document.getElementById("detail-school");
+
+    const municipalities = getUnique(allSchools, "municipality");
+    muSelect.innerHTML = '<option value="all">Все муниципалитеты</option>';
+    detailMu.innerHTML = "";
+    municipalities.forEach(mu => {
+      const opt1 = document.createElement("option");
+      opt1.value = mu;
+      opt1.textContent = mu;
+      muSelect.appendChild(opt1);
+
+      const opt2 = document.createElement("option");
+      opt2.value = mu;
+      opt2.textContent = mu;
+      detailMu.appendChild(opt2);
+    });
+
+    schoolSelect.innerHTML = '<option value="all">Все школы</option>';
+
+    ovzSelect.innerHTML = '<option value="all">Все группы ОВЗ</option>';
+    Object.keys(ovzMeta).sort((a,b)=>a.localeCompare(b,"ru")).forEach(g => {
+      const opt = document.createElement("option");
+      opt.value = g;
+      opt.textContent = g;
+      ovzSelect.appendChild(opt);
+    });
+
+    if (municipalities.length) {
+      detailMu.value = municipalities[0];
+      updateDetailSchoolList();
+    }
+
+    muSelect.onchange = () => {
+      currentFilters.municipality = muSelect.value;
+      currentFilters.school = "all";
+      schoolSelect.value = "all";
+      updateSchoolFilterList();
+      applyFiltersAndRender();
+    };
+
+    schoolSelect.onchange = () => {
+      currentFilters.school = schoolSelect.value;
+      applyFiltersAndRender();
+    };
+
+    ovzSelect.onchange = () => {
+      currentFilters.ovzGroup = ovzSelect.value;
+      applyFiltersAndRender();
+    };
+
+    detailMu.onchange = () => {
+      updateDetailSchoolList();
+      renderDetailTable();
+    };
+    detailSchool.onchange = () => {
+      renderDetailTable();
+    };
+  }
+
+  function updateSchoolFilterList() {
+    const mu = currentFilters.municipality;
+    const schoolSelect = document.getElementById("filter-school");
+    schoolSelect.innerHTML = '<option value="all">Все школы</option>';
+
+    const filteredByMu = allSchools.filter(s =>
+      mu === "all" ? true : s.municipality === mu
+    );
+    const schools = getUnique(filteredByMu, "schoolName");
+    schools.forEach(sch => {
+      const opt = document.createElement("option");
+      opt.value = sch;
+      opt.textContent = sch;
+      schoolSelect.appendChild(opt);
+    });
+  }
+
+  function updateDetailSchoolList() {
+    const mu = document.getElementById("detail-mu").value;
+    const detailSchool = document.getElementById("detail-school");
+    const filteredByMu = allSchools.filter(s => s.municipality === mu);
+    const schools = getUnique(filteredByMu, "schoolName");
+    detailSchool.innerHTML = "";
+    schools.forEach(sch => {
+      const opt = document.createElement("option");
+      opt.value = sch;
+      opt.textContent = sch;
+      detailSchool.appendChild(opt);
+    });
+  }
+
+  // ====== ОСНОВНОЙ РЕНДЕР ======
+  function applyFiltersAndRender() {
+    const { municipality, school, ovzGroup } = currentFilters;
+    document.getElementById("filter-warning").textContent = "";
+
+    let filtered = allSchools.slice();
+    if (municipality !== "all") {
+      filtered = filtered.filter(s => s.municipality === municipality);
+    }
+    if (school !== "all") {
+      filtered = filtered.filter(s => s.schoolName === school);
+    }
+
+    if (!filtered.length) {
+      document.getElementById("filter-warning").textContent =
+        "По выбранным фильтрам нет данных.";
+    }
+
+    lastFilteredSchools = filtered;
+
+    renderKPI(filtered, ovzGroup);
+    renderMunicipalityTiles(filtered, ovzGroup);
+    renderOvzStructure(filtered, ovzGroup);
+    renderSchoolsTable(filtered);
+    renderDetailTable();
+    renderGeoLayer();
+  }
+
+  function renderKPI(filtered, ovzGroup) {
+    let totalStudents = 0;
+    let totalOvz = 0;
+    const muSet = new Set();
+    const schSet = new Set();
+
+    filtered.forEach(s => {
+      totalStudents += s.totalStudents;
+      if (ovzGroup === "all") {
+        totalOvz += s.totalOvz;
+      } else {
+        const g = s.groups[ovzGroup];
+        if (g) totalOvz += g.total;
+      }
+      muSet.add(s.municipality);
+      schSet.add(s.schoolName);
+    });
+
+    const share = totalStudents > 0 ? (totalOvz / totalStudents * 100) : 0;
+
+    document.getElementById("kpi-total-students").textContent = formatInt(totalStudents);
+    document.getElementById("kpi-total-ovz").textContent = formatInt(totalOvz);
+    document.getElementById("kpi-share-ovz").textContent = formatPercent(share);
+    document.getElementById("kpi-mu-count").textContent = muSet.size.toString();
+    document.getElementById("kpi-school-count").textContent = schSet.size.toString();
+  }
+
+  function renderMunicipalityTiles(filtered, ovzGroup) {
+    const container = document.getElementById("muni-map");
+    container.innerHTML = "";
+
+    const stats = computeMunicipalityStats(filtered, ovzGroup);
+    const entries = Object.entries(stats);
+    if (!entries.length) {
+      container.innerHTML = "<div class='hint'>Нет данных для отображения.</div>";
+      return;
+    }
+
+    let maxShare = 0;
+    entries.forEach(([mu, vals]) => {
+      if (vals.share > maxShare) maxShare = vals.share;
+    });
+
+    entries
+      .sort((a,b)=>a[0].localeCompare(b[0],"ru"))
+      .forEach(([mu, vals]) => {
+        const tile = document.createElement("div");
+        tile.className = "muni-tile";
+        const share = vals.share;
+
+        let intensity = maxShare > 0 ? share / maxShare : 0;
+        if (intensity < 0.1) intensity = 0.1;
+        const bgColor = `rgba(37, 99, 235, ${0.15 + 0.7 * intensity})`;
+        const textColor = intensity > 0.6 ? "#ffffff" : "#111827";
+        const borderColor = intensity > 0.6 ? "#1d4ed8" : "#dbeafe";
+
+        tile.style.background = bgColor;
+        tile.style.color = textColor;
+        tile.style.borderColor = borderColor;
+
+        if (currentFilters.municipality === mu) {
+          tile.classList.add("selected");
+        }
+
+        const titleDiv = document.createElement("div");
+        titleDiv.className = "muni-name";
+        titleDiv.textContent = mu;
+
+        const valDiv = document.createElement("div");
+        valDiv.className = "muni-val";
+        valDiv.innerHTML =
+          `ОВЗ: ${formatInt(vals.totalOvz)}<br>` +
+          `Доля: ${formatPercent(share)}%`;
+
+        tile.appendChild(titleDiv);
+        tile.appendChild(valDiv);
+
+        tile.onclick = () => {
+          if (currentFilters.municipality === mu) {
+            currentFilters.municipality = "all";
+            document.getElementById("filter-mu").value = "all";
+          } else {
+            currentFilters.municipality = mu;
+            document.getElementById("filter-mu").value = mu;
+          }
+          currentFilters.school = "all";
+          document.getElementById("filter-school").value = "all";
+          updateSchoolFilterList();
+          applyFiltersAndRender();
+        };
+
+        container.appendChild(tile);
+      });
+  }
+
+  function renderOvzStructure(filtered, ovzGroup) {
+    const counts = {};
+    filtered.forEach(s => {
+      for (const groupName in ovzMeta) {
+        if (ovzGroup !== "all" && ovzGroup !== groupName) continue;
+        const g = s.groups[groupName];
+        if (!g) continue;
+        if (!counts[groupName]) counts[groupName] = 0;
+        counts[groupName] += g.total;
+      }
+    });
+
+    const labels = [];
+    const values = [];
+    Object.entries(counts)
+      .sort((a,b)=>b[1]-a[1])
+      .forEach(([g, val]) => {
+        if (val > 0) {
+          labels.push(g);
+          values.push(val);
+        }
+      });
+
+    const div = document.getElementById("ovz-structure-chart");
+    const legendDiv = document.getElementById("ovz-structure-legend");
+
+    if (!labels.length) {
+      div.innerHTML = "<div class='hint'>Нет детей с ОВЗ по текущей выборке.</div>";
+      if (legendDiv) legendDiv.textContent = "";
+      return;
+    }
+
+    Plotly.newPlot(div, [{
+      x: labels,
+      y: values,
+      type: "bar"
+    }], {
+      margin: { t: 10, l: 40, r: 10, b: 80 },
+      xaxis: { automargin: true },
+      yaxis: { title: "Количество детей" }
+    }, {displayModeBar:false});
+
+    if (legendDiv) {
+      let html = "";
+      labels.forEach((label, i) => {
+        html += `${label}: <b>${formatInt(values[i])}</b> чел.<br>`;
+      });
+      if (currentFilters.school !== "all") {
+        html = `<b>Выбранная школа:</b><br>` + html;
+      }
+      legendDiv.innerHTML = html;
+    }
+  }
+
+  function renderSchoolsTable(filtered) {
+    const tbody = document.getElementById("schools-table-body");
+    tbody.innerHTML = "";
+    const { ovzGroup } = currentFilters;
+
+    const rows = filtered.map(s => {
+      let ovz = 0;
+      if (ovzGroup === "all") {
+        ovz = s.totalOvz;
+      } else {
+        const g = s.groups[ovzGroup];
+        if (g) ovz = g.total;
+      }
+      const share = s.totalStudents > 0 ? ovz / s.totalStudents * 100 : 0;
+      return {
+        municipality: s.municipality,
+        schoolName: s.schoolName,
+        totalStudents: s.totalStudents,
+        ovz,
+        share
+      };
+    });
+
+    rows.sort((a,b)=>{
+      const byMu = a.municipality.localeCompare(b.municipality,"ru");
+      if (byMu !== 0) return byMu;
+      return b.share - a.share;
+    });
+
+    rows.forEach(r => {
+      const tr = document.createElement("tr");
+      tr.innerHTML =
+        `<td>${r.municipality}</td>` +
+        `<td>${r.schoolName}</td>` +
+        `<td>${formatInt(r.totalStudents)}</td>` +
+        `<td>${formatInt(r.ovz)}</td>` +
+        `<td>${formatPercent(r.share)}</td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderDetailTable() {
+    const mu = document.getElementById("detail-mu").value;
+    const school = document.getElementById("detail-school").value;
+    const tbody = document.getElementById("detail-table-body");
+    const infoDiv = document.getElementById("detail-info");
+
+    const row = allSchools.find(s => s.municipality === mu && s.schoolName === school);
+    tbody.innerHTML = "";
+    if (!row) {
+      infoDiv.textContent = "Нет данных по выбранной школе.";
+      return;
+    }
+
+    const share = row.totalStudents > 0
+      ? row.totalOvz / row.totalStudents * 100
+      : 0;
+
+    infoDiv.innerHTML =
+      `<div class="school-header">${mu} — ${school}</div>` +
+      `<div class="school-meta">` +
+      `Всего школьников: <b>${formatInt(row.totalStudents)}</b> · ` +
+      `детей с ОВЗ: <b>${formatInt(row.totalOvz)}</b> · ` +
+      `доля ОВЗ: <b>${formatPercent(share)}</b>` +
+      `</div>`;
+
+    const rows = [];
+    for (const groupName in ovzMeta) {
+      const g = row.groups[groupName];
+      if (!g) continue;
+      const total = g.total;
+      if (total <= 0) continue;
+      rows.push({
+        groupName,
+        "1-4": g["1-4"] || 0,
+        "5-9": g["5-9"] || 0,
+        "10-11": g["10-11"] || 0,
+        total
+      });
+    }
+
+    if (!rows.length) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td colspan="5">В выбранной школе нет детей с ОВЗ по группам.</td>`;
+      tbody.appendChild(tr);
+      return;
+    }
+
+    rows.sort((a,b)=>b.total - a.total);
+    rows.forEach(r => {
+      const tr = document.createElement("tr");
+      tr.innerHTML =
+        `<td>${r.groupName}</td>` +
+        `<td>${formatInt(r["1-4"])}</td>` +
+        `<td>${formatInt(r["5-9"])}</td>` +
+        `<td>${formatInt(r["10-11"])}</td>` +
+        `<td>${formatInt(r.total)}</td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  // ====== ГЕОКАРТА ======
+  function initGeoMap() {
+    if (geoMap) return;
+    geoMap = L.map("geo-map", {
+      center: [55.5, 38.5],
+      zoom: 7,
+      zoomControl: true,
+      attributionControl: false  // без подписи Leaflet/OSM
+    });
+    // без подложки — только полигоны МО
+    setTimeout(() => {
+      geoMap.invalidateSize();
+    }, 100);
+  }
+
+  function handleGeoJsonFile(file) {
+    document.getElementById("geojson-status").textContent = "Чтение GeoJSON...";
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      try {
+        const text = evt.target.result;
+        const json = JSON.parse(text);
+        geoJsonData = json;
+        document.getElementById("geojson-status").textContent =
+          "GeoJSON загружен: " + file.name;
+        initGeoMap();
+        initGeoPropertySelector();
+        renderGeoLayer();
+      } catch (e) {
+        document.getElementById("geojson-status").textContent =
+          "Ошибка: не удалось разобрать GeoJSON.";
+      }
+    };
+    reader.onerror = () => {
+      document.getElementById("geojson-status").textContent = "Ошибка чтения GeoJSON.";
+    };
+    reader.readAsText(file, "utf-8");
+  }
+
+  function initGeoPropertySelector() {
+    const propSelect = document.getElementById("geojson-prop");
+    propSelect.innerHTML = '<option value="">— не выбрано —</option>';
+
+    if (!geoJsonData || !geoJsonData.features || !geoJsonData.features.length) {
+      document.getElementById("geojson-status").textContent =
+        "GeoJSON не содержит объектов.";
+      return;
+    }
+
+    const firstProps = geoJsonData.features[0].properties || {};
+    const keys = Object.keys(firstProps);
+    if (!keys.length) {
+      document.getElementById("geojson-status").textContent =
+        "В GeoJSON нет свойств (properties).";
+      return;
+    }
+
+    keys.forEach(k => {
+      const opt = document.createElement("option");
+      opt.value = k;
+      opt.textContent = k;
+      propSelect.appendChild(opt);
+    });
+
+    let guessed = "";
+    const lowerKeys = keys.map(k => k.toLowerCase());
+    const candidates = ["name", "nameru", "muni", "municip", "mu_name", "raion"];
+    for (const c of candidates) {
+      const idx = lowerKeys.findIndex(k => k.includes(c));
+      if (idx >= 0) {
+        guessed = keys[idx];
+        break;
+      }
+    }
+    if (!guessed) guessed = keys[0];
+
+    propSelect.value = guessed;
+    geoMunicipalityProp = guessed;
+  }
+
+  function renderGeoLayer() {
+    initGeoMap();
+    const statusDiv = document.getElementById("geojson-status");
+
+    if (!geoJsonData) {
+      statusDiv.textContent = "GeoJSON не загружен.";
+      return;
+    }
+    if (!allSchools.length) {
+      statusDiv.textContent = "Сначала загрузите Excel, затем GeoJSON.";
+      return;
+    }
+
+    const propSelect = document.getElementById("geojson-prop");
+    geoMunicipalityProp = propSelect.value || geoMunicipalityProp;
+    if (!geoMunicipalityProp) {
+      statusDiv.textContent = "Выберите поле с названием муниципалитета (GeoJSON).";
+      return;
+    }
+
+    statusDiv.textContent =
+      "GeoJSON загружен, поле для сопоставления: " + geoMunicipalityProp;
+
+    if (geoJsonLayer) {
+      geoMap.removeLayer(geoJsonLayer);
+    }
+
+    const ovzGroup = currentFilters.ovzGroup;
+    const baseList = lastFilteredSchools.length ? lastFilteredSchools : allSchools;
+    const stats = computeMunicipalityStats(baseList, ovzGroup);
+
+    // карта нормализованных названий
+    const statsByNorm = {};
+    for (const mu in stats) {
+      const keyNorm = normalizeMuName(mu);
+      if (keyNorm && !statsByNorm[keyNorm]) {
+        statsByNorm[keyNorm] = stats[mu];
+      }
+    }
+
+    let maxMetric = 0;
+    for (const mu in stats) {
+      const st = stats[mu];
+      const val = (geoMetricMode === "count") ? st.totalOvz : st.share;
+      if (val > maxMetric) maxMetric = val;
+    }
+
+    function metricFor(muName) {
+      let st = stats[muName];
+      if (!st) {
+        const keyNorm = normalizeMuName(muName);
+        st = statsByNorm[keyNorm];
+      }
+      if (!st) return 0;
+      return geoMetricMode === "count" ? st.totalOvz : st.share;
+    }
+
+    function style(feature) {
+      const props = feature.properties || {};
+      const muName = (props[geoMunicipalityProp] || "").toString().trim();
+      const value = metricFor(muName);
+      let intensity = 0;
+      if (maxMetric > 0 && value > 0) {
+        intensity = value / maxMetric;
+      }
+      if (intensity < 0.05) intensity = 0.05;
+
+      const r = 248;
+      const g = Math.round(250 - 120 * intensity);
+      const b = Math.round(212 - 80 * intensity);
+
+      return {
+        color: "#374151",
+        weight: 1.2,
+        fillColor: `rgb(${r},${g},${b})`,
+        fillOpacity: 0.9
+      };
+    }
+
+    function onEachFeature(feature, layer) {
+      const props = feature.properties || {};
+      const muName = (props[geoMunicipalityProp] || "").toString().trim();
+      const st = stats[muName] || statsByNorm[normalizeMuName(muName)];
+
+      const totalStudentsText = st ? formatInt(st.totalStudents) : "–";
+      const totalOvzText = st ? formatInt(st.totalOvz) : "–";
+      const shareText = st ? formatPercent(st.share) + "%" : "0,00%";
+
+      const popupHtml = `
+        <b>${muName || "Нет названия"}</b><br>
+        Школьников всего: ${totalStudentsText}<br>
+        Детей с ОВЗ: ${totalOvzText}<br>
+        Доля детей с ОВЗ, %: ${shareText}
+      `;
+      layer.bindPopup(popupHtml);
+
+      // hover: подсветка границы
+      layer.on({
+        mouseover: function (e) {
+          const l = e.target;
+          l.setStyle({
+            weight: 3,
+            color: "#111827",
+            fillOpacity: 0.95
+          });
+          if (!L.Browser.ie && !L.Browser.opera && !L.Browser.edge) {
+            l.bringToFront();
+          }
+        },
+        mouseout: function (e) {
+          geoJsonLayer.resetStyle(e.target);
+        }
+      });
+    }
+
+    geoJsonLayer = L.geoJSON(geoJsonData, {
+      style,
+      onEachFeature
+    }).addTo(geoMap);
+
+    try {
+      const bounds = geoJsonLayer.getBounds();
+      // подгоняем карту под область
+      geoMap.fitBounds(bounds, { maxZoom: 9, padding: [10, 10] });
+      // фиксируем, чтобы нельзя было уехать далеко от МО
+      geoMap.setMaxBounds(bounds.pad(0.05));
+    } catch (e) {}
+
+    setTimeout(() => {
+      geoMap.invalidateSize();
+    }, 100);
+  }
+
+  // ====== СТАРТ ======
+  document.getElementById("file-input").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    handleFile(file);
+  });
+
+  document.getElementById("geojson-input").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    handleGeoJsonFile(file);
+  });
+
+  document.getElementById("geojson-prop").addEventListener("change", () => {
+    renderGeoLayer();
+  });
+
+  document.querySelectorAll("input[name='geo-metric']").forEach(r => {
+    r.addEventListener("change", (e) => {
+      geoMetricMode = e.target.value;
+      renderGeoLayer();
+    });
+  });
+
+  window.addEventListener("load", () => {
+    initGeoMap();
+    // Автоматически подгружаем GeoJSON с границами МО для GitHub Pages
+    fetch("mo_municipalities.geojson")
+      .then(r => r.json())
+      .then(json => {
+        geoJsonData = json;
+        const statusDiv = document.getElementById("geojson-status");
+        if (statusDiv) {
+          statusDiv.textContent = "GeoJSON загружен: mo_municipalities.geojson";
+        }
+        initGeoPropertySelector();
+        // пробуем автоматически выбрать поле district (как в файле МО)
+        const propSelect = document.getElementById("geojson-prop");
+        if (propSelect) {
+          const hasDistrict = Array.from(propSelect.options).some(o => o.value === "district");
+          if (hasDistrict) {
+            propSelect.value = "district";
+            geoMunicipalityProp = "district";
+          } else if (propSelect.value) {
+            geoMunicipalityProp = propSelect.value;
+          }
+        }
+        renderGeoLayer();
+      })
+      .catch(err => {
+        console.warn("Не удалось автоматически загрузить mo_municipalities.geojson", err);
+      });
+  });
+</script>
+
+</body>
+</html>
+
